@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旅費精算ノート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 事務的で静か、経理に出せる精度
+   IDEA: 交通系ICの利用明細票と精算書が一枚になったもの
+   PICTURE: 月合計を大きく、明細表そのものが主役
+   COLOUR and TYPE: 白地・墨色・黄の帯は合計額だけ。Manrope + Noto Sans JP
+   LAYOUT: 上に取込と月選択、合計、下に明細表 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6670,#9aa6b1);--line:light-dark(#e3e7eb,#26303a);--card:light-dark(#f6f8fa,#171e25);--y:#ffd84a;--acc:light-dark(#1d5fd1,#7fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:auto}
+h1{font:800 clamp(26px,4vw,40px)/1.1 Manrope,"Noto Sans JP";margin:0 0 6px}
+h2{font:700 19px/1.3 "Noto Sans JP";margin:0 0 10px}
+p{margin:0 0 10px}.mut{color:var(--mut);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+textarea,input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{min-height:120px;font-size:14px}
+button,.btn{font:500 15px "Noto Sans JP";min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.s{background:transparent;color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.sum{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;margin:8px 0 16px}
+.big{font:800 clamp(36px,7vw,64px)/1 Manrope;background:var(--y);color:#101418;padding:6px 14px;border-radius:6px;white-space:nowrap}
+.k{font:700 22px Manrope;white-space:nowrap}.kl{font-size:13px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--mut);font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-family:Manrope}
+tr.off td{color:var(--mut);text-decoration:line-through}tr.off td:first-child,tr.off td:last-child{text-decoration:none}
+td input[type=text]{padding:4px 6px;font-size:14px}
+input[type=checkbox]{width:22px;height:22px}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin:2px 4px 0 0}
+.msg{font-size:14px;color:var(--acc);min-height:1.4em}
+details summary{cursor:pointer;color:var(--mut);font-size:14px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div class="band">
+<h1>旅費精算ノート</h1>
+<p class="mut">ICOCA・Suicaの利用履歴にGoogleカレンダーの予定を重ね、業務移動だけを月ごとの精算明細にまとめます。データはこのブラウザ内だけで処理します。</p>
+
+<div class="grid">
+ <div class="card">
+  <h2>1. IC利用履歴を取り込む</h2>
+  <p class="mut">モバイルSuica／モバイルICOCAの利用明細PDF（「残額ご利用明細」など）をそのまま選択するか、履歴をコピーして貼り付け。CSVも可。複数回に分けて追加できます。</p>
+  <textarea id="paste" placeholder="例）2026/11/05 入 堺東 出 なんば 残額 2,310 -270&#10;または CSV：日付,入場駅,出場駅,金額"></textarea>
+  <div class="row"><button id="addPaste">貼り付けを追加</button><label class="btn s" style="display:inline-flex;align-items:center;border:1px solid var(--ink);background:transparent;color:var(--ink)">PDF/CSVを選択<input id="csv" type="file" accept=".pdf,.csv,.txt" multiple hidden></label><button class="s" id="clearAll">全消去</button></div>
+ </div>
+ <div class="card">
+  <h2>2. カレンダーと照合</h2>
+  <p class="mut">利用日の予定を自動で突き合わせ、予定名を「用務」に入れます。予定がある日は業務として計上。</p>
+  <div class="row"><button id="gcal" disabled>Googleカレンダーから読込</button></div>
+  <p class="mut" style="margin-top:8px">使えない場合：カレンダーの .ics を書き出して選択</p>
+  <input id="ics" type="file" accept=".ics">
+  <label class="mut" style="display:block;margin-top:10px">除外キーワード（カンマ区切り）<input id="ex" type="text" value="休暇,私用,プライベート"></label>
+  <div class="msg" id="calmsg"></div>
+ </div>
+ <div class="card">
+  <h2>3. 設定</h2>
+  <label class="mut">精算対象月<select id="month"></select></label>
+  <label class="mut" style="display:block;margin-top:10px">定期区間の駅（両端、カンマ区切り。該当区間は除外）<input id="teiki" type="text" placeholder="例）堺東,天王寺"></label>
+  <label class="mut" style="display:block;margin-top:10px">申請者名<input id="who" type="text" placeholder="氏名"></label>
+  <div class="msg" id="msg"></div>
+ </div>
+</div>
+</div>
+
+<div class="band">
+ <div class="sum">
+  <div><div class="kl" id="mlabel">合計精算額</div><div class="big" id="total">¥0</div></div>
+  <div><div class="kl">業務利用</div><div class="k" id="cnt">0件</div></div>
+  <div><div class="kl">除外</div><div class="k" id="cntx">0件</div></div>
+ </div>
+ <div class="row" style="margin:0 0 14px"><button id="dl">CSVをダウンロード</button><button class="s" id="copy">表をコピー（Excel貼付用）</button></div>
+ <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>計上</th><th>日付</th><th>区間</th><th class="n">金額</th><th>用務（カレンダー）</th><th></th></tr></thead><tbody></tbody></table></div>
+ <p class="mut" id="empty" style="padding:20px 0">まだ利用履歴がありません。上の1から取り込んでください。</p>
+ <details style="margin-top:20px"><summary>取込できる形式</summary><p class="mut" style="margin-top:8px">・駅やWebで出力した利用明細PDF（「月 日 種別 利用駅 種別 利用駅 残額 差額」形式。ファイル名の期間から年を判定）<br>・モバイルSuica／ICOCAの利用履歴画面のコピー（「月/日 入 駅 出 駅 残額 差額」形式）<br>・日付・入場駅・出場駅・金額を含むCSV（列名は「日付」「入」「出」「金額/利用額/差額」などを自動判定）<br>・物販やチャージ行は自動で除外します。年がない日付は精算月から補います。</p></details>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const pad=n=>String(n).padStart(2,'0');
+let S={trips:[],events:{},opts:{}};
+try{const v=JSON.parse(localStorage.getItem('ryohi')||'null');if(v)S=v}catch(e){}
+const save=()=>{try{localStorage.setItem('ryohi',JSON.stringify(S))}catch(e){}};
+for(const k of['ex','teiki','who']){if(S.opts[k]!=null)$(k).value=S.opts[k];$(k).addEventListener('input',()=>{S.opts[k]=$(k).value;save();render()})}
+
+// 月リスト
+const now=new Date();
+const curMonth=()=>$('month').value;
+function fillMonths(){
+ const set=new Set();for(let i=0;i<13;i++){const d=new Date(now.getFullYear(),now.getMonth()-i,1);set.add(d.getFullYear()+'-'+pad(d.getMonth()+1))}
+ S.trips.forEach(t=>set.add(t.date.slice(0,7)));
+ const keep=S.opts.month||[...set][1];
+ $('month').innerHTML=[...set].sort().reverse().map(m=>`<option value="${m}">${m.replace('-','年')}月</option>`).join('');
+ $('month').value=set.has(keep)?keep:[...set][0];
+}
+$('month').addEventListener('change',()=>{S.opts.month=curMonth();save();render()});
+
+// 日付解析
+let yh=null;
+const yearFor=mo=>{if(!yh)return null;let y=yh.y;if(mo<yh.m)y++;return y};
+function toDate(s){
+ s=s.replace(/[年月]/g,'/').replace(/日/,'').trim();
+ let m=s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(m)return`${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+ m=s.match(/^(\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(m)return`20${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+ m=s.match(/^(\d{1,2})[\/\-.\s](\d{1,2})$/)||s.match(/^(\d{1,2})[\/\-.](\d{1,2})/);
+ if(m){const [y,cm]=curMonth().split('-').map(Number);let yy=yearFor(+m[1])||y;if(!yh&&+m[1]>cm+1)yy=y-1;return`${yy}-${pad(m[1])}-${pad(m[2])}`}
+ return null;
+}
+const num=s=>{const v=String(s).replace(/[¥\\,円\s]/g,'').replace(/^[－−▲△]/,'-');return /^[+\-]?\d+$/.test(v)?+v:null};
+const NG=/物販|チャージ|入金|ｶｰﾄﾞ|払戻|ポイント|購入|現金/;
+
+function parseCSV(text){
+ const rows=text.trim().split(/\r?\n/).map(l=>l.split(/,|\t/).map(c=>c.replace(/^"|"$/g,'').trim()));
+ const h=rows[0].map(c=>c.toLowerCase());
+ const fi=re=>h.findIndex(c=>re.test(c));
+ const di=fi(/日付|利用日|date/),ii=fi(/入|乗車|from|発/),oi=fi(/出|降車|to|着/),ai=fi(/金額|運賃|利用額|差額|amount|fare/);
+ if(di<0||ai<0)return null;
+ return rows.slice(1).map(r=>{const d=toDate(r[di]||'');let a=num(r[ai]);if(!d||a==null||NG.test(r.join(' ')))return null;return{date:d,from:ii>=0?r[ii]:'',to:oi>=0?r[oi]:'',amt:Math.abs(a)}}).filter(Boolean);
+}
+function parseLines(text){
+ const out=[];
+ for(let line of text.split(/\r?\n/)){
+  line=line.replace(/　/g,' ').trim();if(!line||NG.test(line))continue;
+  const dm=line.match(/^(\d{2,4}[\/\-.年]\d{1,2}[\/\-.月]\d{1,2}日?|\d{1,2}[\/\-.月]\d{1,2}日?|\d{1,2}\s+\d{1,2}(?=\s))/);
+  if(!dm)continue;const date=toDate(dm[1].replace(/\s+/,'/'));if(!date)continue;
+  const rest=line.slice(dm[0].length).trim();
+  let io=rest.match(/入場?\s+(\S+)\s+出場?\s+(\S+)/)||rest.match(/(\S+)\s*(?:→|～|〜)\s*(\S+)/);
+  const bus=rest.match(/乗車\s+(\S+)\s+(\S+)/);if(!io&&bus)io=[0,bus[1],'バス'];
+  const nums=(rest.match(/[-－−▲]?[¥\\]?\d[\d,]*/g)||[]).map(num).filter(v=>v!=null);
+  const neg=nums.filter(v=>v<0);const bal=/[¥\\]/.test(rest);let amt=neg.length?-neg[neg.length-1]:(!bal&&nums.length?nums[nums.length-1]:null);
+  if(!io||!amt)continue;
+  out.push({date,from:io[1],to:io[2],amt:Math.abs(amt)});
+ }
+ return out;
+}
+function addTrips(list,src){
+ const key=t=>t.date+t.from+t.to+t.amt;const seen={};
+ S.trips.forEach(t=>seen[key(t)]=(seen[key(t)]||0)+1);
+ const inc={};let n=0;
+ for(const t of list){const k=key(t);inc[k]=(inc[k]||0)+1;if(inc[k]>(seen[k]||0)){S.trips.push({...t,id:Math.random().toString(36).slice(2),on:null,note:''});n++}}
+ S.trips.sort((a,b)=>a.date.localeCompare(b.date));save();
+ $('msg').textContent=`${src}：${n}件追加（重複は無視）`;fillMonths();render();
+}
+$('addPaste').onclick=()=>{const t=$('paste').value;if(!t.trim())return;const l=parseCSV(t)||parseLines(t);if(!l.length){$('msg').textContent='利用行を読み取れませんでした。形式を確認してください。';return}addTrips(l,'貼り付け');$('paste').value=''};
+async function pdfText(buf){
+ const lib=window.pdfjsLib;if(!lib)throw new Error('PDF読込ライブラリを読み込めませんでした');
+ const doc=await lib.getDocument({data:buf}).promise;const out=[];
+ for(let i=1;i<=doc.numPages;i++){const c=await (await doc.getPage(i)).getTextContent();const rows=[];
+  for(const it of c.items){if(!it.str.trim())continue;const y=it.transform[5],x=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r)rows.push(r={y,a:[]});r.a.push([x,it.str])}
+  rows.sort((a,b)=>b.y-a.y).forEach(r=>out.push(r.a.sort((p,q)=>p[0]-q[0]).map(v=>v[1].trim()).join(' ')))}
+ return out.join('\n');
+}
+$('csv').onchange=async e=>{for(const f of e.target.files){const fm=f.name.match(/(20\d\d)(\d\d)\d\d_20\d{6}/);yh=fm?{y:+fm[1],m:+fm[2]}:null;let buf=await f.arrayBuffer();
+  if(/\.pdf$/i.test(f.name)){try{$('msg').textContent=f.name+' を読み込み中…';addTrips(parseLines(await pdfText(buf)),f.name)}catch(err){$('msg').textContent='PDFを読めませんでした：'+err.message}continue}let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('shift_jis').decode(buf);addTrips(parseCSV(t)||parseLines(t),f.name)}yh=null;e.target.value=''};
+$('clearAll').onclick=()=>{if($('clearAll').dataset.c){S.trips=[];S.events={};save();render();$('clearAll').textContent='全消去';delete $('clearAll').dataset.c;$('msg').textContent='消去しました'}else{$('clearAll').dataset.c=1;$('clearAll').textContent='もう一度押すと消去'}};
+
+// カレンダー
+function putEvents(list){let n=0;for(const e of list){if(!e.date||!e.title)continue;(S.events[e.date]=S.events[e.date]||[]);if(!S.events[e.date].includes(e.title)){S.events[e.date].push(e.title);n++}}save();render();return n}
+$('ics').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=(await f.text()).replace(/\r?\n[ \t]/g,'');const ev=[];
+ for(const b of t.split('BEGIN:VEVENT').slice(1)){const g=k=>(b.match(new RegExp('^'+k+'[^:]*:(.*)$','m'))||[])[1];const ds=g('DTSTART');const sm=g('SUMMARY');if(!ds||!sm)continue;
+  let d;if(/Z$/.test(ds)){const x=new Date(ds.replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/,'$1-$2-$3T$4:$5:$6Z'));d=x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())}else d=ds.slice(0,4)+'-'+ds.slice(4,6)+'-'+ds.slice(6,8);
+  const loc=g('LOCATION');ev.push({date:d,title:sm.replace(/\\,/g,',')+(loc?'（'+loc.replace(/\\,/g,',')+'）':'')})}
+ $('calmsg').textContent=`.ics から ${putEvents(ev)} 件の予定を取り込みました`;e.target.value=''};
+
+function pickEvents(p,out){
+ if(!p||typeof p!=='object')return;
+ if(Array.isArray(p)){p.forEach(x=>pickEvents(x,out));return}
+ const st=p.start&&(p.start.dateTime||p.start.date||p.start)||p.startTime||p.start_time;
+ const ti=p.summary||p.title;
+ if(st&&ti&&typeof st==='string'){const x=st.length<=10?null:new Date(st);const d=x&&!isNaN(x)?x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()):st.slice(0,10);out.push({date:d,title:String(ti)+(p.location?'（'+p.location+'）':'')});return}
+ for(const v of Object.values(p))if(v&&typeof v==='object')pickEvents(v,out);
+}
+let mcp=null;
+(async()=>{try{mcp=await claude.use('mcp')}catch(e){}if(mcp){$('gcal').disabled=false}else{$('calmsg').textContent='この表示ではカレンダー連携が使えません。.ics をご利用ください。'}})();
+$('gcal').onclick=async()=>{
+ const m=curMonth();const [y,mo]=m.split('-').map(Number);const end=new Date(y,mo,1);
+ $('calmsg').textContent=m+' の予定を読み込み中…';const out=[];let token;
+ try{for(let i=0;i<8;i++){const inp={startTime:`${m}-01T00:00:00`,endTime:`${end.getFullYear()}-${pad(end.getMonth()+1)}-01T00:00:00`,pageSize:250,orderBy:'startTime'};if(token)inp.pageToken=token;
+   const r=await mcp.callTool('Google Calendar','list_events',inp);let p=r&&r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}
+   pickEvents(p,out);token=p&&(p.nextPageToken||p.next_page_token);if(!token)break}
+  $('calmsg').textContent=`${m}：${putEvents(out)} 件の予定を取り込みました`;
+ }catch(e){$('calmsg').textContent='読み込めませんでした（'+(e&&e.code||e&&e.message||'エラー')+'）。.ics をご利用ください。'}
+};
+
+// 判定と表示
+const list=s=>s.split(/[,、，]/).map(x=>x.trim()).filter(Boolean);
+function auto(t){
+ const tk=list($('teiki').value);if(tk.length>=2&&tk.includes(t.from)&&tk.includes(t.to))return[false,'定期区間'];
+ const ev=S.events[t.date]||[];const ex=list($('ex').value);
+ const ok=ev.filter(e=>!ex.some(k=>e.includes(k)));
+ if(ok.length)return[true,ok.join(' / ')];
+ return[false,ev.length?'除外キーワード':'予定なし'];
+}
+let rows=[];
+function render(){
+ const m=curMonth();const tb=$('tbl').tBodies[0];
+ rows=S.trips.filter(t=>t.date.startsWith(m)).map(t=>{const[a,why]=auto(t);return{t,on:t.on==null?a:t.on,why,purpose:t.note||(a?why:'')}});
+ $('empty').style.display=rows.length?'none':'';$('tbl').style.display=rows.length?'':'none';
+ tb.innerHTML=rows.map((r,i)=>{const ev=S.events[r.t.date]||[];const d=new Date(r.t.date+'T00:00');
+  return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td style="white-space:nowrap">${esc(r.t.date.slice(5).replace('-','/'))}（${'日月火水木金土'[d.getDay()]}）</td><td>${esc(r.t.from)} → ${esc(r.t.to)}</td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
+ const on=rows.filter(r=>r.on);
+ $('total').textContent=yen(on.reduce((s,r)=>s+r.t.amt,0));$('cnt').textContent=on.length+'件';$('cntx').textContent=(rows.length-on.length)+'件';
+ $('mlabel').textContent=m.replace('-','年')+'月 合計精算額';
+}
+$('tbl').addEventListener('change',e=>{const i=e.target.dataset.i;if(i!=null){rows[i].t.on=e.target.checked;save();render()}});
+$('tbl').addEventListener('input',e=>{const i=e.target.dataset.n;if(i!=null){rows[i].t.note=e.target.value;save()}});
+$('tbl').addEventListener('click',e=>{const i=e.target.dataset.d;if(i!=null){S.trips=S.trips.filter(t=>t!==rows[i].t);save();render()}});
+
+function table(sep){
+ const on=rows.filter(r=>r.on);const q=s=>sep===','?'"'+String(s).replace(/"/g,'""')+'"':String(s).replace(/\t/g,' ');
+ const L=[['日付','出発','到着','金額','用務','交通手段'].map(q).join(sep)];
+ on.forEach(r=>L.push([r.t.date,r.t.from,r.t.to,r.t.amt,r.t.note||r.purpose,'IC乗車'].map(q).join(sep)));
+ L.push(['合計','','',on.reduce((s,r)=>s+r.t.amt,0),'',$('who').value?'申請者：'+$('who').value:''].map(q).join(sep));
+ return L.join('\r\n');
+}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(table('\t'));$('msg').textContent='コピーしました。Excelに貼り付けできます。'}catch(e){$('msg').textContent='コピーできませんでした'}};
+let dl=null;(async()=>{try{dl=await claude.use('downloads')}catch(e){}})();
+$('dl').onclick=async()=>{const data=String.fromCharCode(65279)+table(','),fn=`旅費精算_${curMonth()}.csv`;
+ if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=fn;a.click();return}try{await dl.save({filename:`旅費精算_${curMonth()}.csv`,data:String.fromCharCode(65279)+table(',')});$('msg').textContent='CSVを保存しました'}catch(e){$('msg').textContent='保存がキャンセルされました'}};
+
+fillMonths();render();
+}
+</script>
+</body></html>
