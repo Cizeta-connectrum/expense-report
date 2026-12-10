@@ -55,7 +55,7 @@ thead th{font-weight:700;color:var(--mut);font-size:12.5px;background:light-dark
 tbody tr:last-child td{border-bottom:0}
 td.n,th.n{text-align:right;white-space:nowrap;font:700 15px Manrope}
 .rt{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;flex-wrap:wrap}
-.rt b{font-weight:500}.rt .ln{width:26px;height:2px;background:var(--acc2);position:relative;border-radius:2px}
+.rt b{font-weight:500}.lnm{font-size:12px;color:var(--mut);margin-top:2px}.rt .ln{width:26px;height:2px;background:var(--acc2);position:relative;border-radius:2px}
 .rt .ln::before,.rt .ln::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--card);border:2px solid var(--acc2);box-sizing:border-box}.rt .ln::before{left:-4px}.rt .ln::after{right:-4px}
 tr.off td{color:var(--mut)}tr.off .rt b,tr.off td.n{text-decoration:line-through}tr.off .rt .ln{background:var(--line)}
 td input[type=text]{padding:6px 10px;font-size:14px}
@@ -109,6 +109,10 @@ pre,.scroll{overflow-x:auto}
   <label class="mut">精算対象月<select id="month"></select></label>
   <label class="mut" style="display:block;margin-top:10px">定期区間の駅（両端、カンマ区切り。該当区間は除外）<input id="teiki" type="text" placeholder="例）堺東,天王寺"></label>
   <label class="mut" style="display:block;margin-top:10px">申請者名<input id="who" type="text" placeholder="氏名"></label>
+  <details style="margin-top:12px"><summary>駅名の対応表（明細の略称を正式名に）</summary>
+   <p class="mut" style="margin-top:6px" id="unk"></p>
+   <textarea id="dict" placeholder="略称=駅名/会社/路線 の形で1行ずつ&#10;例）南海北野=北野田/南海/高野線" style="min-height:80px"></textarea>
+  </details>
   <div class="row"><button class="s" id="bkSave">バックアップを保存</button><label class="btn s" style="display:inline-flex;align-items:center;background:transparent;color:var(--ink);border:1.5px solid var(--line)">バックアップから復元<input id="bkLoad" type="file" accept=".json" hidden></label></div>
   <p class="mut" id="store" style="margin-top:8px">このブラウザに保存しています</p>
   <div class="msg" id="msg"></div>
@@ -140,7 +144,7 @@ const dbWrite=async()=>{if(!dbRef||!dbReady)return;const j=JSON.stringify(S);if(
  if(j.length>240000){$('store').textContent='保存容量の上限に近いため、古い月はバックアップに書き出して削除してください';}
  try{await dbRef.set({json:j,savedAt:new Date().toISOString()});dbLast=j;$('store').textContent='クラウドに保存済み（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）'}catch(e){$('store').textContent='クラウドへの保存に失敗しました（'+(e&&e.code||'エラー')+'）。バックアップをお勧めします'}};
 const save=()=>{try{localStorage.setItem('ryohi',JSON.stringify(S))}catch(e){}clearTimeout(dbTimer);dbTimer=setTimeout(dbWrite,800)};
-for(const k of['ex','teiki','who']){if(S.opts[k]!=null)$(k).value=S.opts[k];$(k).addEventListener('input',()=>{S.opts[k]=$(k).value;save();render()})}
+for(const k of['ex','teiki','who','dict']){if(S.opts[k]!=null)$(k).value=S.opts[k];$(k).addEventListener('input',()=>{S.opts[k]=$(k).value;save();render()})}
 
 // 月リスト
 const now=new Date();
@@ -263,6 +267,28 @@ $('gcal').onclick=async()=>{
  }catch(e){$('calmsg').textContent='読み込めませんでした（'+(e&&e.code||e&&e.message||'エラー')+'）。.ics をご利用ください。'}
 };
 
+// 駅名・路線
+const OP={'大地':'Osaka Metro','南海':'南海','阪急':'阪急','阪神':'阪神','京阪':'京阪','近鉄':'近鉄','北急':'北大阪急行','泉北':'南海泉北線','モノ':'大阪モノレール','能勢':'能勢電鉄','山陽':'山陽','神鉄':'神戸電鉄','環）':'JR','京）':'JR','神）':'JR'};
+const ST={
+'大地中百':['中百舌鳥','Osaka Metro','御堂筋線'],'大地南方':['西中島南方','Osaka Metro','御堂筋線'],'大地新大':['新大阪','Osaka Metro','御堂筋線'],'大地梅田':['梅田','Osaka Metro','御堂筋線'],'大地淀屋':['淀屋橋','Osaka Metro','御堂筋線'],'大地本町':['本町','Osaka Metro','御堂筋線・中央線・四つ橋線'],'大地心斎':['心斎橋','Osaka Metro','御堂筋線・長堀鶴見緑地線'],'大地難波':['なんば','Osaka Metro','御堂筋線・千日前線・四つ橋線'],'大地天王':['天王寺','Osaka Metro','御堂筋線・谷町線'],'大地動物':['動物園前','Osaka Metro','御堂筋線・堺筋線'],'大地江坂':['江坂','Osaka Metro','御堂筋線'],'大地あび':['あびこ','Osaka Metro','御堂筋線'],'大地なか':['なかもず','Osaka Metro','御堂筋線'],
+'大地天下':['天下茶屋','Osaka Metro','堺筋線'],'大地日本':['日本橋','Osaka Metro','堺筋線・千日前線'],'大地北浜':['北浜','Osaka Metro','堺筋線'],'大地天六':['天神橋筋六丁目','Osaka Metro','堺筋線・谷町線'],'大地堺筋':['堺筋本町','Osaka Metro','堺筋線・中央線'],
+'大地谷四':['谷町四丁目','Osaka Metro','谷町線・中央線'],'大地東梅':['東梅田','Osaka Metro','谷町線'],'大地西梅':['西梅田','Osaka Metro','四つ橋線'],'大地森ノ':['森ノ宮','Osaka Metro','中央線・長堀鶴見緑地線'],'大地弁天':['弁天町','Osaka Metro','中央線'],
+'南海深井':['深井','南海','泉北線'],'南海泉丘':['泉ケ丘','南海','泉北線'],'南海栂美':['栂・美木多','南海','泉北線'],'南海光明':['光明池','南海','泉北線'],'南海和泉':['和泉中央','南海','泉北線'],'南海中百':['中百舌鳥','南海','高野線・泉北線'],'南海天茶':['天下茶屋','南海','南海本線・高野線'],'南海新今':['新今宮','南海','南海本線・高野線'],'南海難波':['なんば','南海','南海本線・高野線'],'南海堺東':['堺東','南海','高野線'],'南海三国':['三国ヶ丘','南海','高野線'],'南海堺':['堺','南海','南海本線'],'南海関空':['関西空港','南海','空港線'],
+'阪急高槻':['高槻市','阪急','京都線'],'阪急梅田':['大阪梅田','阪急','京都線・神戸線・宝塚線'],'阪急富田':['富田','阪急','京都線'],'阪急南方':['南方','阪急','京都線'],'阪急北千':['北千里','阪急','千里線'],'阪急十三':['十三','阪急','京都線・神戸線・宝塚線'],'阪急茨木':['茨木市','阪急','京都線'],'阪急淡路':['淡路','阪急','京都線・千里線'],'阪急河原':['京都河原町','阪急','京都線'],'阪急三宮':['神戸三宮','阪急','神戸線'],
+'高槻':['高槻','JR','JR京都線'],'環）福島':['福島','JR','大阪環状線'],'新今宮':['新今宮','JR','大阪環状線'],'弁天町':['弁天町','JR','大阪環状線'],'大阪':['大阪','JR','大阪環状線・JR京都線・JR神戸線'],'天王寺':['天王寺','JR','大阪環状線・阪和線'],'新大阪':['新大阪','JR','JR京都線'],'京橋':['京橋','JR','大阪環状線'],'鶴橋':['鶴橋','JR','大阪環状線'],'三国ケ丘':['三国ケ丘','JR','阪和線'],'堺市':['堺市','JR','阪和線'],
+'高槻市交':['高槻市営バス','高槻市交通部','バス'],'バス':['（バス）','','バス']};
+function usr(){const m={};for(const l of(S.opts.dict||'').split(/\r?\n/)){const x=l.split(/[=＝]/);if(x.length<2)continue;const v=x[1].split(/[\/／]/).map(v=>v.trim());m[x[0].trim()]=[v[0],v[1]||'',v[2]||'']}return m}
+function stn(code){const u=usr();if(u[code])return u[code];if(ST[code])return ST[code];
+ for(const[p,o]of Object.entries(OP))if(code.startsWith(p)&&code.length>p.length)return[code.slice(p.length)+'…',o,'',1];
+ return[code,'','',1]}
+function lineOf(a,b){const A=stn(a),B=stn(b);if(A[1]==='高槻市交通部')return'高槻市営バス';
+ const la=(A[2]||'').split('・'),lb=(B[2]||'').split('・');const c=la.filter(x=>x&&lb.includes(x));
+ const op=A[1]===B[1]?A[1]:[A[1],B[1]].filter(Boolean).join('→');
+ if(c.length)return(A[1]&&A[1]===B[1]?A[1]+' ':'')+c.join('・');
+ if(A[1]==='Osaka Metro'&&A[2]==='堺筋線'&&B[1]==='阪急')return'Osaka Metro 堺筋線→阪急 '+B[2]+'（直通）';
+ if(B[1]==='Osaka Metro'&&B[2]==='堺筋線'&&A[1]==='阪急')return'阪急 '+A[2]+'→Osaka Metro 堺筋線（直通）';
+ return op+(A[2]||B[2]?'（'+[...new Set([A[2],B[2]].filter(Boolean))].join('／')+'）':'')}
+const sname=c=>{const x=stn(c);return x[0]}
 // 判定と表示
 const list=s=>s.split(/[,、，]/).map(x=>x.trim()).filter(Boolean);
 function auto(t){
@@ -279,9 +305,10 @@ function render(){
  rows=S.trips.filter(t=>t.date.startsWith(m)).map(t=>{const[a,why]=auto(t);return{t,on:t.on==null?a:t.on,why,purpose:t.note||(a?why:'')}});
  $('empty').style.display=rows.length?'none':'';$('tbl').style.display=rows.length?'':'none';
  tb.innerHTML=rows.map((r,i)=>{const ev=S.events[r.t.date]||[];const d=new Date(r.t.date+'T00:00');
-  return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-s="${i}" ${sel.has(r.t.id)?'checked':''} aria-label="選択"></td><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td style="white-space:nowrap">${esc(r.t.date.slice(5).replace('-','/'))}（${'日月火水木金土'[d.getDay()]}）</td><td><span class="rt"><b>${esc(r.t.from)}</b><span class="ln"></span><b>${esc(r.t.to)}</b></span></td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
+  return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-s="${i}" ${sel.has(r.t.id)?'checked':''} aria-label="選択"></td><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td style="white-space:nowrap">${esc(r.t.date.slice(5).replace('-','/'))}（${'日月火水木金土'[d.getDay()]}）</td><td><span class="rt"><b title="${esc(r.t.from)}">${esc(sname(r.t.from))}</b><span class="ln"></span><b title="${esc(r.t.to)}">${esc(sname(r.t.to))}</b></span><div class="lnm">${esc(lineOf(r.t.from,r.t.to))}</div></td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
  const on=rows.filter(r=>r.on);
  $('total').textContent=yen(on.reduce((s,r)=>s+r.t.amt,0));$('cnt').innerHTML=on.length+'<small>件</small>';$('cntx').innerHTML=(rows.length-on.length)+'<small>件</small>';
+ const unk=[...new Set(S.trips.flatMap(t=>[t.from,t.to]).filter(c=>stn(c)[3]))];$('unk').textContent=unk.length?'未登録の略称：'+unk.join('、')+'（下に追加すると正式名で表示されます）':'取り込んだ駅はすべて登録済みです。';
  const ns=rows.filter(r=>sel.has(r.t.id)).length;$('delSel').disabled=!ns;$('delSel').textContent=ns?`選択した${ns}行を削除`:'選択した行を削除';$('selAll').checked=rows.length>0&&ns===rows.length;$('selAll').indeterminate=ns>0&&ns<rows.length;$('delOff').disabled=!(rows.length-on.length);$('undo').disabled=!undoBuf;$('selInfo').textContent=rows.length?'行をクリックしても選択できます':'';
  $('mlabel').textContent=m.replace('-','年')+'月 合計精算額';
 }
@@ -296,9 +323,9 @@ $('undo').onclick=()=>{if(!undoBuf)return;undoBuf.sort((a,b)=>a[0]-b[0]).forEach
 
 function table(sep){
  const on=rows.filter(r=>r.on);const q=s=>sep===','?'"'+String(s).replace(/"/g,'""')+'"':String(s).replace(/\t/g,' ');
- const L=[['日付','出発','到着','金額','用務','交通手段'].map(q).join(sep)];
- on.forEach(r=>L.push([r.t.date,r.t.from,r.t.to,r.t.amt,r.t.note||r.purpose,'IC乗車'].map(q).join(sep)));
- L.push(['合計','','',on.reduce((s,r)=>s+r.t.amt,0),'',$('who').value?'申請者：'+$('who').value:''].map(q).join(sep));
+ const L=[['日付','出発駅','到着駅','路線','金額','用務','交通手段'].map(q).join(sep)];
+ on.forEach(r=>L.push([r.t.date,sname(r.t.from),sname(r.t.to),lineOf(r.t.from,r.t.to),r.t.amt,r.t.note||r.purpose,stn(r.t.from)[2]==='バス'?'バス（IC）':'鉄道（IC）'].map(q).join(sep)));
+ L.push(['合計','','','',on.reduce((s,r)=>s+r.t.amt,0),'',$('who').value?'申請者：'+$('who').value:''].map(q).join(sep));
  return L.join('\r\n');
 }
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(table('\t'));$('msg').textContent='コピーしました。Excelに貼り付けできます。'}catch(e){$('msg').textContent='コピーできませんでした'}};
