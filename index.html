@@ -31,7 +31,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-weight:500;color:var(--mut);font-size:13px}
 td.n,th.n{text-align:right;white-space:nowrap;font-family:Manrope}
-tr.off td{color:var(--mut);text-decoration:line-through}tr.off td:first-child,tr.off td:last-child{text-decoration:none}
+tbody tr{cursor:pointer}tbody tr:has(input[data-s]:checked){background:light-dark(#fff6cc,#2a2610)}
+tr.off td{color:var(--mut);text-decoration:line-through}tr.off td:first-child,tr.off td:nth-child(2),tr.off td:last-child{text-decoration:none}
 td input[type=text]{padding:4px 6px;font-size:14px}
 input[type=checkbox]{width:22px;height:22px}
 .tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin:2px 4px 0 0}
@@ -76,8 +77,9 @@ pre,.scroll{overflow-x:auto}
   <div><div class="kl">業務利用</div><div class="k" id="cnt">0件</div></div>
   <div><div class="kl">除外</div><div class="k" id="cntx">0件</div></div>
  </div>
+ <div class="row" style="margin:0 0 8px"><button class="s" id="delSel" disabled>選択した行を削除</button><button class="s" id="delOff">計上しない行をまとめて削除</button><button class="s" id="undo" disabled>元に戻す</button><span class="mut" id="selInfo"></span></div>
  <div class="row" style="margin:0 0 14px"><button id="dl">CSVをダウンロード</button><button class="s" id="copy">表をコピー（Excel貼付用）</button></div>
- <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>計上</th><th>日付</th><th>区間</th><th class="n">金額</th><th>用務（カレンダー）</th><th></th></tr></thead><tbody></tbody></table></div>
+ <div class="scroll"><table class="stack" id="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="すべて選択"></th><th>計上</th><th>日付</th><th>区間</th><th class="n">金額</th><th>用務（カレンダー）</th><th></th></tr></thead><tbody></tbody></table></div>
  <p class="mut" id="empty" style="padding:20px 0">まだ利用履歴がありません。上の1から取り込んでください。</p>
  <details style="margin-top:20px"><summary>取込できる形式</summary><p class="mut" style="margin-top:8px">・駅やWebで出力した利用明細PDF（「月 日 種別 利用駅 種別 利用駅 残額 差額」形式。ファイル名の期間から年を判定）<br>・モバイルSuica／ICOCAの利用履歴画面のコピー（「月/日 入 駅 出 駅 残額 差額」形式）<br>・日付・入場駅・出場駅・金額を含むCSV（列名は「日付」「入」「出」「金額/利用額/差額」などを自動判定）<br>・物販やチャージ行は自動で除外します。年がない日付は精算月から補います。</p></details>
 </div>
@@ -204,20 +206,27 @@ function auto(t){
  if(ok.length)return[true,ok.join(' / ')];
  return[false,ev.length?'除外キーワード':'予定なし'];
 }
-let rows=[];
+let rows=[];const sel=new Set();let undoBuf=null;
+function del(list,label){if(!list.length)return;undoBuf=list.map(t=>[S.trips.indexOf(t),t]);const d=new Set(list);S.trips=S.trips.filter(t=>!d.has(t));sel.clear();save();render();$('msg').textContent=`${label}：${list.length}件削除しました（「元に戻す」で復元できます）`}
 function render(){
  const m=curMonth();const tb=$('tbl').tBodies[0];
  rows=S.trips.filter(t=>t.date.startsWith(m)).map(t=>{const[a,why]=auto(t);return{t,on:t.on==null?a:t.on,why,purpose:t.note||(a?why:'')}});
  $('empty').style.display=rows.length?'none':'';$('tbl').style.display=rows.length?'':'none';
  tb.innerHTML=rows.map((r,i)=>{const ev=S.events[r.t.date]||[];const d=new Date(r.t.date+'T00:00');
-  return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td style="white-space:nowrap">${esc(r.t.date.slice(5).replace('-','/'))}（${'日月火水木金土'[d.getDay()]}）</td><td>${esc(r.t.from)} → ${esc(r.t.to)}</td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
+  return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-s="${i}" ${sel.has(r.t.id)?'checked':''} aria-label="選択"></td><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td style="white-space:nowrap">${esc(r.t.date.slice(5).replace('-','/'))}（${'日月火水木金土'[d.getDay()]}）</td><td>${esc(r.t.from)} → ${esc(r.t.to)}</td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
  const on=rows.filter(r=>r.on);
  $('total').textContent=yen(on.reduce((s,r)=>s+r.t.amt,0));$('cnt').textContent=on.length+'件';$('cntx').textContent=(rows.length-on.length)+'件';
+ const ns=rows.filter(r=>sel.has(r.t.id)).length;$('delSel').disabled=!ns;$('delSel').textContent=ns?`選択した${ns}行を削除`:'選択した行を削除';$('selAll').checked=rows.length>0&&ns===rows.length;$('selAll').indeterminate=ns>0&&ns<rows.length;$('delOff').disabled=!(rows.length-on.length);$('undo').disabled=!undoBuf;$('selInfo').textContent=rows.length?'行をクリックしても選択できます':'';
  $('mlabel').textContent=m.replace('-','年')+'月 合計精算額';
 }
-$('tbl').addEventListener('change',e=>{const i=e.target.dataset.i;if(i!=null){rows[i].t.on=e.target.checked;save();render()}});
+$('tbl').addEventListener('change',e=>{const k=e.target.dataset.s;if(k!=null){const id=rows[k].t.id;e.target.checked?sel.add(id):sel.delete(id);render();return}const i=e.target.dataset.i;if(i!=null){rows[i].t.on=e.target.checked;save();render()}});
 $('tbl').addEventListener('input',e=>{const i=e.target.dataset.n;if(i!=null){rows[i].t.note=e.target.value;save()}});
-$('tbl').addEventListener('click',e=>{const i=e.target.dataset.d;if(i!=null){S.trips=S.trips.filter(t=>t!==rows[i].t);save();render()}});
+$('tbl').addEventListener('click',e=>{const i=e.target.dataset.d;if(i!=null){del([rows[i].t],'削除');return}
+ if(e.target.closest('input,button,label'))return;const tr=e.target.closest('tbody tr');if(!tr)return;const k=[...tr.parentNode.children].indexOf(tr);const id=rows[k].t.id;sel.has(id)?sel.delete(id):sel.add(id);render()});
+$('selAll').onchange=e=>{rows.forEach(r=>e.target.checked?sel.add(r.t.id):sel.delete(r.t.id));render()};
+$('delSel').onclick=()=>del(rows.filter(r=>sel.has(r.t.id)).map(r=>r.t),'選択した行');
+$('delOff').onclick=()=>del(rows.filter(r=>!r.on).map(r=>r.t),'計上しない行');
+$('undo').onclick=()=>{if(!undoBuf)return;undoBuf.sort((a,b)=>a[0]-b[0]).forEach(([i,t])=>S.trips.splice(Math.min(i,S.trips.length),0,t));const n=undoBuf.length;undoBuf=null;save();render();$('msg').textContent=n+'件を元に戻しました'};
 
 function table(sep){
  const on=rows.filter(r=>r.on);const q=s=>sep===','?'"'+String(s).replace(/"/g,'""')+'"':String(s).replace(/\t/g,' ');
