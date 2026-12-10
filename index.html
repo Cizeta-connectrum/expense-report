@@ -49,6 +49,8 @@ pre,.scroll{overflow-x:auto}
  <div class="card">
   <h2>1. IC利用履歴を取り込む</h2>
   <p class="mut">モバイルSuica／モバイルICOCAの利用明細PDF（「残額ご利用明細」など）をそのまま選択するか、履歴をコピーして貼り付け。CSVも可。複数回に分けて追加できます。</p>
+  <div id="drop" tabindex="0" role="button" aria-label="PDFを選択またはドロップ" style="border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;margin-bottom:10px;cursor:pointer"><b>利用明細PDFをここにドロップ</b><br><span class="mut">複数ファイルをまとめて選択・ドロップできます（クリックで選択）</span></div>
+  <ul id="files" class="mut" style="margin:0 0 10px;padding-left:1.2em"></ul>
   <textarea id="paste" placeholder="例）2026/11/05 入 堺東 出 なんば 残額 2,310 -270&#10;または CSV：日付,入場駅,出場駅,金額"></textarea>
   <div class="row"><button id="addPaste">貼り付けを追加</button><label class="btn s" style="display:inline-flex;align-items:center;border:1px solid var(--ink);background:transparent;color:var(--ink)">PDF/CSVを選択<input id="csv" type="file" accept=".pdf,.csv,.txt" multiple hidden></label><button class="s" id="clearAll">全消去</button></div>
  </div>
@@ -148,13 +150,13 @@ function parseLines(text){
  }
  return out;
 }
-function addTrips(list,src){
+function addTrips(list,src,quiet){
  const key=t=>t.date+t.from+t.to+t.amt;const seen={};
  S.trips.forEach(t=>seen[key(t)]=(seen[key(t)]||0)+1);
  const inc={};let n=0;
  for(const t of list){const k=key(t);inc[k]=(inc[k]||0)+1;if(inc[k]>(seen[k]||0)){S.trips.push({...t,id:Math.random().toString(36).slice(2),on:null,note:''});n++}}
  S.trips.sort((a,b)=>a.date.localeCompare(b.date));save();
- $('msg').textContent=`${src}：${n}件追加（重複は無視）`;fillMonths();render();
+ if(!quiet)$('msg').textContent=`${src}：${n}件追加（重複は無視）`;fillMonths();render();return n;
 }
 $('addPaste').onclick=()=>{const t=$('paste').value;if(!t.trim())return;const l=parseCSV(t)||parseLines(t);if(!l.length){$('msg').textContent='利用行を読み取れませんでした。形式を確認してください。';return}addTrips(l,'貼り付け');$('paste').value=''};
 async function pdfText(buf){
@@ -165,7 +167,29 @@ async function pdfText(buf){
   rows.sort((a,b)=>b.y-a.y).forEach(r=>out.push(r.a.sort((p,q)=>p[0]-q[0]).map(v=>v[1].trim()).join(' ')))}
  return out.join('\n');
 }
-$('csv').onchange=async e=>{for(const f of e.target.files){const fm=f.name.match(/(20\d\d)(\d\d)\d\d_20\d{6}/);yh=fm?{y:+fm[1],m:+fm[2]}:null;let buf=await f.arrayBuffer();
+async function readFiles(files){
+ files=[...files];if(!files.length)return;const ul=$('files');ul.innerHTML='';let total=0;const months=new Set();
+ for(const f of files){const li=document.createElement('li');li.textContent=f.name+'：読み込み中…';ul.appendChild(li);
+  const fm=f.name.match(/(20\d\d)(\d\d)\d\d_20\d{6}/);yh=fm?{y:+fm[1],m:+fm[2]}:null;
+  try{const buf=await f.arrayBuffer();let list;
+   if(/\.pdf$/i.test(f.name))list=parseLines(await pdfText(buf));
+   else{let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('shift_jis').decode(buf);list=parseCSV(t)||parseLines(t)}
+   list.forEach(t=>months.add(t.date.slice(0,7)));const n=addTrips(list,f.name,true);total+=n;
+   li.textContent=`${f.name}：${list.length}件読取、${n}件追加`+(list.length>n?`（重複${list.length-n}件は除外）`:'');
+  }catch(err){li.textContent=f.name+'：読めませんでした（'+err.message+'）'}
+ }
+ yh=null;const ms=[...months].sort();
+ if(ms.length&&!S.trips.some(t=>t.date.startsWith(curMonth()))){$('month').value=ms[ms.length-1];S.opts.month=curMonth();save();render()}
+ $('msg').textContent=`${files.length}ファイルから計${total}件追加`+(ms.length?`（${ms[0].replace('-','年')}月〜${ms[ms.length-1].replace('-','年')}月）`:'');
+}
+const dz=$('drop');
+dz.onclick=()=>$('csv').click();dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('csv').click()}};
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.style.borderColor='var(--acc)'}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.style.borderColor=''}));
+dz.addEventListener('drop',e=>readFiles(e.dataTransfer.files));
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{if(!dz.contains(e.target)){e.preventDefault();readFiles(e.dataTransfer.files)}});
+$('csv').onchange=async e=>{await readFiles(e.target.files);e.target.value=''};
+const _unused=async e=>{for(const f of e.target.files){const fm=f.name.match(/(20\d\d)(\d\d)\d\d_20\d{6}/);yh=fm?{y:+fm[1],m:+fm[2]}:null;let buf=await f.arrayBuffer();
   if(/\.pdf$/i.test(f.name)){try{$('msg').textContent=f.name+' を読み込み中…';addTrips(parseLines(await pdfText(buf)),f.name)}catch(err){$('msg').textContent='PDFを読めませんでした：'+err.message}continue}let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(65533)))t=new TextDecoder('shift_jis').decode(buf);addTrips(parseCSV(t)||parseLines(t),f.name)}yh=null;e.target.value=''};
 $('clearAll').onclick=()=>{if($('clearAll').dataset.c){S.trips=[];S.events={};save();render();$('clearAll').textContent='全消去';delete $('clearAll').dataset.c;$('msg').textContent='消去しました'}else{$('clearAll').dataset.c=1;$('clearAll').textContent='もう一度押すと消去'}};
 
