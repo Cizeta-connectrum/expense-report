@@ -1,89 +1,108 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>旅費精算ノート</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: きびきびした実務ツール、駅のサインのような明快さ
-   IDEA: 路線図と切符。明細は乗車券の控え、合計は精算券
-   PICTURE: 上部帯に走る路線と駅、合計は切り取り線のある券面
-   COLOUR and TYPE: 深いティール地・白・コーラルの差し色。Manrope + Noto Sans JP
-   LAYOUT: 帯の中に見出しと合計券、下に3枚の工程カード、明細表 */
-:root{color-scheme:light dark;--bg:light-dark(#f3f6f6,#0b1416);--ink:light-dark(#0f2326,#e8f0f0);--mut:light-dark(#587074,#8fa7aa);--line:light-dark(#d9e3e4,#1f3236);--card:light-dark(#fff,#122023);--deep:#0e3b40;--deep2:#082a2e;--acc:#ff6a4d;--acc2:light-dark(#0b7a7a,#5fd3c8);--tk:light-dark(#fffaf0,#1a2a2c)}
+/* VOICE: 駅のサイン計画のように明快で、引き締まった実務ツール
+   IDEA: 駅名標。黒地の帯に白抜きの大見出し、ラインカラーの太帯
+   PICTURE: 月と合計を駅名標のように大きく、その下に日別運賃のバー
+   COLOUR and TYPE: 墨と白、朱のラインカラー、補助に青緑。Zen Kaku Gothic New 900 + Manrope
+   LAYOUT: 上に駅名標ヒーロー、3工程を横並び、明細はカード型の表 */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f1,#0c0f11);--ink:light-dark(#14181c,#eceff1);--mut:light-dark(#66717a,#8d99a3);--line:light-dark(#dde1e4,#22292e);--card:light-dark(#fff,#151a1e);--soft:light-dark(#f5f6f7,#101417);--red:#e8452c;--teal:light-dark(#0a8f86,#4fd1c5);--sign:#14181c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",Manrope,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:auto}
-.hero{background:radial-gradient(120% 140% at 85% 0%,#14565c 0%,var(--deep) 45%,var(--deep2) 100%);color:#eaf6f5;position:relative;overflow:hidden}
-.hero .band{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center;padding-bottom:clamp(28px,4vw,52px)}
-.hero svg.rail{position:absolute;inset:auto 0 0 0;width:100%;height:120px;opacity:.9;pointer-events:none}
-h1{font:800 clamp(30px,4.6vw,48px)/1.05 Manrope,"Noto Sans JP";margin:0 0 10px;letter-spacing:.01em;text-wrap:balance}
-.hero p{color:#b8d4d2;max-width:34em;margin:0}
-h2{font:700 18px/1.3 "Noto Sans JP";margin:0 0 8px;display:flex;align-items:center;gap:10px}
-h2 i{font:800 15px/1 Manrope;font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--acc2);color:var(--card);flex:none}
-p{margin:0 0 10px}.mut{color:var(--mut);font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:-34px;position:relative}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgba(8,42,46,.45)}
-textarea,input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%;transition:border-color .15s}
-textarea:focus,input:focus,select:focus{border-color:var(--acc2);outline:none}
-textarea{min-height:100px;font-size:14px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.65 "Noto Sans JP",Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:auto}
+h1,h2,.zk{font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif}
+/* hero = 駅名標 */
+.hero{background:var(--sign);color:#fff;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:linear-gradient(90deg,var(--red) 0 62%,#f2b233 62% 64%,var(--teal) 64%)}
+.hero .band{padding-bottom:clamp(30px,4vw,48px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:clamp(18px,3vw,30px)}
+.brand{display:flex;align-items:center;gap:10px;font:700 15px "Zen Kaku Gothic New";letter-spacing:.04em;color:#cfd6db}
+.brand svg{width:30px;height:30px}
+h1{display:none}
+.mnav{display:flex;align-items:center;gap:6px}
+.mnav button{min-height:40px;width:40px;padding:0;border-radius:50%;background:transparent;border:1.5px solid #3a444b;color:#fff;font:700 18px Manrope}
+.mnav button:hover{border-color:#fff}
+.sign{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(16px,4vw,48px);align-items:end}
+.mo{font:900 clamp(44px,9vw,104px)/.92 "Zen Kaku Gothic New";letter-spacing:-.01em}
+.mo small{font-size:.38em;font-weight:700;margin-left:.15em;color:#aeb8bf}
+.sub{color:#9aa6ae;font-size:14px;margin-top:10px}
+.tot{text-align:right}
+.tot .kl{color:#9aa6ae;font-size:13px}
+.big{font:800 clamp(40px,7vw,80px)/1 Manrope;white-space:nowrap;letter-spacing:-.02em}
+.cnts{display:flex;gap:18px;justify-content:flex-end;margin-top:8px;font-size:13px;color:#9aa6ae}
+.cnts b{font:800 18px Manrope;color:#fff;margin-right:2px}.cnts b.on{color:#ff8a70}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:end;height:84px;margin-top:clamp(20px,3vw,30px)}
+.days div{position:relative;height:100%;display:flex;align-items:flex-end}
+.days i{display:block;width:100%;border-radius:3px 3px 0 0;background:var(--red);min-height:2px}
+.days i.x{background:#3a444b}.days i.z{background:#252c31}
+.days span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font:500 10.5px Manrope;color:#7d8991}
+.days div.we span{color:#ff8a70}
+.daysp{height:22px}
+/* steps */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--card);border-radius:14px;padding:20px;border:1px solid var(--line)}
+h2{font-size:18px;font-weight:900;margin:0 0 6px;display:flex;align-items:center;gap:10px;line-height:1.3}
+h2 i{font:800 14px/1 Manrope;font-style:normal;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--sign);color:#fff;flex:none}
+:root[data-theme=dark] h2 i{background:#2a3238}
+p{margin:0 0 10px}.mut{color:var(--mut);font-size:13.5px}
+textarea,input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--soft);border:1.5px solid transparent;border-radius:10px;padding:9px 12px;width:100%;transition:border-color .15s,background .15s}
+textarea:focus,input:focus,select:focus{border-color:var(--ink);background:var(--card);outline:none}
+textarea{min-height:90px;font-size:14px}
 label.mut{display:block;margin-top:12px}label.mut input,label.mut select{margin-top:4px}
-button,.btn{font:700 15px "Noto Sans JP";min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;transition:transform .12s,filter .12s}
-button:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
-button.s{background:transparent;color:var(--ink);border-color:var(--line)}button.s:hover:not(:disabled){border-color:var(--acc2)}
-button:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button,.btn{font:700 14.5px "Noto Sans JP";min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--card);cursor:pointer;transition:transform .12s,background .12s}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button.s,.btn.s{background:transparent!important;color:var(--ink)!important;border:1.5px solid var(--line)!important}button.s:hover:not(:disabled){border-color:var(--ink)!important}
+button.r{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.35;cursor:default;transform:none}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-#drop{border:2px dashed var(--line)!important;border-radius:14px!important;background:light-dark(#f7fbfb,#0f1c1e);transition:border-color .15s,background .15s}
-#drop:hover{border-color:var(--acc2)!important}
-#drop b{font-size:15px}
-.ticket{background:var(--tk);color:var(--ink);border-radius:14px;padding:18px 22px 16px;position:relative;box-shadow:0 18px 40px -20px rgba(0,0,0,.6);
- -webkit-mask:radial-gradient(circle 11px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat;
- mask:radial-gradient(circle 11px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat}
-.ticket .kl{font-size:13px;color:var(--mut)}
-.big{font:800 clamp(38px,6vw,60px)/1.05 Manrope;color:var(--ink);white-space:nowrap;margin:2px 0 12px}
-.ticket .tear{border-top:2px dashed var(--line);margin:0 -22px 12px}
-.ticket .stats{display:flex;gap:26px}
-.k{font:800 22px Manrope;white-space:nowrap}.k small{font-size:13px;font-weight:500;color:var(--mut);margin-left:2px}
-.kl{font-size:13px;color:var(--mut)}
-.k.on{color:var(--acc2)}
-.sec{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:6px}
-.sec h2{font-size:22px;margin:0}
-.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#drop{border:2px dashed var(--line)!important;border-radius:12px!important;background:var(--soft);padding:22px!important}
+#drop:hover{border-color:var(--ink)!important}
+#drop b{font:900 16px "Zen Kaku Gothic New"}
+/* table */
+.sec{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 10px}
+.sec h2{font-size:24px;margin:0}
+.tblwrap{background:var(--card);border-radius:14px;border:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-thead th{font-weight:700;color:var(--mut);font-size:12.5px;background:light-dark(#eef4f4,#0f1c1e)}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+thead th{font-weight:700;color:var(--mut);font-size:12px;letter-spacing:.04em}
 tbody tr:last-child td{border-bottom:0}
-td.n,th.n{text-align:right;white-space:nowrap;font:700 15px Manrope}
-.rt{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;flex-wrap:wrap}
-.rt b{font-weight:500}.lnm{font-size:12px;color:var(--mut);margin-top:2px}.rt .ln{width:26px;height:2px;background:var(--acc2);position:relative;border-radius:2px}
-.rt .ln::before,.rt .ln::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--card);border:2px solid var(--acc2);box-sizing:border-box}.rt .ln::before{left:-4px}.rt .ln::after{right:-4px}
-tr.off td{color:var(--mut)}tr.off .rt b,tr.off td.n{text-decoration:line-through}tr.off .rt .ln{background:var(--line)}
+tbody tr{cursor:pointer;transition:background .1s}tbody tr:hover{background:var(--soft)}
+tbody tr:has(input[data-s]:checked){background:light-dark(#fff1ec,#2a1914)}
+td.n,th.n{text-align:right;white-space:nowrap;font:800 16px Manrope}
+.dt{display:flex;align-items:baseline;gap:6px;white-space:nowrap}.dt b{font:800 20px Manrope}.dt span{font-size:12px;color:var(--mut)}.dt span.we{color:var(--red)}
+.rt{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rt b{font:700 15px "Zen Kaku Gothic New"}
+.rt .ln{width:30px;height:4px;background:var(--red);position:relative;border-radius:2px}
+.rt .ln::after{content:"";position:absolute;right:-5px;top:-4px;border:6px solid transparent;border-left:7px solid var(--red);border-right:0}
+.lnm{font-size:12px;color:var(--mut);margin-top:3px}
+tr.off td{color:var(--mut)}tr.off .rt b,tr.off td.n{text-decoration:line-through;text-decoration-color:var(--red)}tr.off .rt .ln{background:var(--line)}tr.off .rt .ln::after{border-left-color:var(--line)}
 td input[type=text]{padding:6px 10px;font-size:14px}
-input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc2);cursor:pointer}
-.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:light-dark(#e6f2f1,#16302f);color:var(--acc2);margin:4px 4px 0 0}
-tr.off .tag{background:light-dark(#fde9e4,#3a1d17);color:var(--acc)}
-.msg{font-size:14px;color:var(--acc2);min-height:1.4em}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);cursor:pointer}
+.tag{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:6px;background:var(--soft);color:var(--mut);margin:4px 4px 0 0}
+tr.off .tag:last-child{background:light-dark(#fde8e3,#33180f);color:var(--red);font-weight:700}
+.msg{font-size:14px;color:var(--teal);min-height:1.4em;font-weight:500}
 #files li{margin:2px 0}
-details summary{cursor:pointer;color:var(--mut);font-size:14px}
+#calwarn{border-left:4px solid #f2b233}
+details summary{cursor:pointer;color:var(--mut);font-size:13.5px}
 pre,.scroll{overflow-x:auto}
-@media(prefers-reduced-motion:no-preference){.rail .train{animation:run 9s linear infinite}@keyframes run{from{transform:translateX(-12%)}to{transform:translateX(112%)}}}
-@media(max-width:760px){.hero .band{grid-template-columns:1fr}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut)}.stack td:empty{display:none}.stack td.n{text-align:start}}
+@media(prefers-reduced-motion:no-preference){.days i{animation:grow .6s ease-out both}@keyframes grow{from{transform:scaleY(0);transform-origin:bottom}}}
+@media(max-width:700px){.sign{grid-template-columns:1fr}.tot{text-align:left}.cnts{justify-content:flex-start}.days span{display:none}.daysp{height:6px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut);font-size:12px}.stack td:empty{display:none}.stack td.n{text-align:start}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
-<header class="hero"><svg class="rail" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
- <path d="M0 92 C220 92 260 60 420 60 S640 96 820 84 1060 50 1200 58" fill="none" stroke="#5fd3c8" stroke-width="5" stroke-linecap="round" opacity=".55"/>
- <path d="M0 104 C260 104 320 78 520 80 S860 108 1200 92" fill="none" stroke="#ff6a4d" stroke-width="4" stroke-linecap="round" opacity=".5"/>
- <g fill="#0e3b40" stroke="#eaf6f5" stroke-width="3"><circle cx="150" cy="91" r="7"/><circle cx="420" cy="60" r="7"/><circle cx="640" cy="92" r="7"/><circle cx="930" cy="70" r="7"/><circle cx="1110" cy="54" r="7"/></g>
- <g class="train"><rect x="0" y="40" width="62" height="20" rx="8" fill="#eaf6f5" opacity=".9"/><rect x="8" y="45" width="10" height="7" rx="2" fill="#0e3b40"/><rect x="24" y="45" width="10" height="7" rx="2" fill="#0e3b40"/><rect x="40" y="45" width="14" height="7" rx="2" fill="#0e3b40"/></g>
-</svg>
-<div class="band">
- <div><h1>旅費精算ノート</h1>
- <p>ICOCA・Suicaの利用明細にGoogleカレンダーの予定を重ね、業務移動だけを月ごとの精算明細に。データはこのブラウザの中だけで処理します。</p></div>
- <div class="ticket" aria-live="polite">
-  <div class="kl" id="mlabel">合計精算額</div><div class="big" id="total">¥0</div>
-  <div class="tear"></div>
-  <div class="stats"><div><div class="kl">業務利用</div><div class="k on" id="cnt">0件</div></div><div><div class="kl">除外</div><div class="k" id="cntx">0件</div></div></div>
+<header class="hero"><div class="band">
+ <div class="top"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="7" width="28" height="18" rx="4" fill="#fff"/><rect x="2" y="19" width="28" height="3" fill="#e8452c"/><circle cx="2" cy="15" r="3" fill="#14181c"/><circle cx="30" cy="15" r="3" fill="#14181c"/><rect x="7" y="11" width="11" height="3" rx="1.5" fill="#14181c"/></svg>旅費精算ノート</div>
+ <div class="mnav"><button id="mprev" aria-label="前の月">‹</button><button id="mnext" aria-label="次の月">›</button></div></div>
+ <h1>旅費精算ノート</h1>
+ <div class="sign">
+  <div><div class="mo" id="mbig">—</div><div class="sub">ICOCA・Suicaの利用明細 × Googleカレンダー。業務移動だけを月ごとに精算します。</div></div>
+  <div class="tot" aria-live="polite"><div class="kl" id="mlabel">合計精算額</div><div class="big" id="total">¥0</div>
+   <div class="cnts"><span><b class="on" id="cnt">0</b>件 計上</span><span><b id="cntx">0</b>件 除外</span></div></div>
  </div>
+ <div class="days" id="days" aria-label="日別の精算額"></div><div class="daysp"></div>
 </div></header>
 <div class="band">
 <div class="grid">
@@ -93,7 +112,7 @@ pre,.scroll{overflow-x:auto}
   <div id="drop" tabindex="0" role="button" aria-label="PDFを選択またはドロップ" style="border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;margin-bottom:10px;cursor:pointer"><b>利用明細PDFをここにドロップ</b><br><span class="mut">複数ファイルをまとめて選択・ドロップできます（クリックで選択）</span></div>
   <ul id="files" class="mut" style="margin:0 0 10px;padding-left:1.2em"></ul>
   <textarea id="paste" placeholder="例）2026/11/05 入 堺東 出 なんば 残額 2,310 -270&#10;または CSV：日付,入場駅,出場駅,金額"></textarea>
-  <div class="row"><button id="addPaste">貼り付けを追加</button><label class="btn s" style="display:inline-flex;align-items:center;border:1px solid var(--ink);background:transparent;color:var(--ink)">PDF/CSVを選択<input id="csv" type="file" accept=".pdf,.csv,.txt" multiple hidden></label><button class="s" id="clearAll">全消去</button></div>
+  <div class="row"><button class="s" id="addPaste">貼り付けを追加</button><label class="btn s" style="display:inline-flex;align-items:center;border:1px solid var(--ink);background:transparent;color:var(--ink)">PDF/CSVを選択<input id="csv" type="file" accept=".pdf,.csv,.txt" multiple hidden></label><button class="s" id="clearAll">全消去</button></div>
  </div>
  <div class="card">
   <h2><i>2</i>カレンダーと照合</h2>
@@ -121,7 +140,7 @@ pre,.scroll{overflow-x:auto}
 </div>
 
 <div class="band">
-  <div class="sec"><h2>明細</h2><div class="row" style="margin:0"><button id="dl">CSVをダウンロード</button><button class="s" id="copy">表をコピー（Excel貼付用）</button></div></div>
+  <div class="sec"><h2>明細</h2><div class="row" style="margin:0"><button class="r" id="dl">CSVをダウンロード</button><button class="s" id="copy">表をコピー（Excel貼付用）</button></div></div>
  <div class="row" style="margin:0 0 12px"><button class="s" id="delSel" disabled>選択した行を削除</button><button class="s" id="delOff">計上しない行をまとめて削除</button><button class="s" id="undo" disabled>元に戻す</button><span class="mut" id="selInfo"></span></div>
  <p id="calwarn" class="mut" style="display:none;background:light-dark(#fff4e0,#2a2212);border-radius:10px;padding:10px 14px;margin:0 0 12px">この月はまだカレンダーと照合していません。照合するまでは全件を計上中として表示しています（「2 カレンダーと照合」から読み込んでください）。</p>
  <div class="tblwrap scroll"><table class="stack" id="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="すべて選択"></th><th>計上</th><th>日付</th><th>区間</th><th class="n">金額</th><th>用務（カレンダー）</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -158,6 +177,8 @@ function fillMonths(){
  $('month').innerHTML=[...set].sort().reverse().map(m=>`<option value="${m}">${m.replace('-','年')}月</option>`).join('');
  $('month').value=set.has(keep)?keep:[...set][0];
 }
+const step=k=>{const o=[...$('month').options].map(o=>o.value);const i=o.indexOf(curMonth())-k;if(i>=0&&i<o.length){$('month').value=o[i];$('month').dispatchEvent(new Event('change'))}};
+$('mprev').onclick=()=>step(-1);$('mnext').onclick=()=>step(1);
 $('month').addEventListener('change',()=>{S.opts.month=curMonth();save();render();if(typeof autoCal==='function')autoCal()});
 
 // 日付解析
@@ -312,12 +333,17 @@ function render(){
  $('calwarn').style.display=rows.length&&!S.cal[m]?'':'none';
  $('empty').style.display=rows.length?'none':'';$('tbl').style.display=rows.length?'':'none';
  tb.innerHTML=rows.map((r,i)=>{const ev=S.events[r.t.date]||[];const d=new Date(r.t.date+'T00:00');
-  return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-s="${i}" ${sel.has(r.t.id)?'checked':''} aria-label="選択"></td><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td style="white-space:nowrap">${esc(r.t.date.slice(5).replace('-','/'))}（${'日月火水木金土'[d.getDay()]}）</td><td><span class="rt"><b title="${esc(r.t.from)}">${esc(sname(r.t.from))}</b><span class="ln"></span><b title="${esc(r.t.to)}">${esc(sname(r.t.to))}</b></span><div class="lnm">${esc(lineOf(r.t.from,r.t.to))}</div></td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
+  return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-s="${i}" ${sel.has(r.t.id)?'checked':''} aria-label="選択"></td><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td><span class="dt"><b>${+r.t.date.slice(5,7)}/${+r.t.date.slice(8)}</b><span class="${d.getDay()%6===0?'we':''}">${'日月火水木金土'[d.getDay()]}</span></span></td><td><span class="rt"><b title="${esc(r.t.from)}">${esc(sname(r.t.from))}</b><span class="ln"></span><b title="${esc(r.t.to)}">${esc(sname(r.t.to))}</b></span><div class="lnm">${esc(lineOf(r.t.from,r.t.to))}</div></td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
  const on=rows.filter(r=>r.on);
- $('total').textContent=yen(on.reduce((s,r)=>s+r.t.amt,0));$('cnt').innerHTML=on.length+'<small>件</small>';$('cntx').innerHTML=(rows.length-on.length)+'<small>件</small>';
+ $('total').textContent=yen(on.reduce((s,r)=>s+r.t.amt,0));$('cnt').textContent=on.length;$('cntx').textContent=rows.length-on.length;
+ {const [yy,mm]=m.split('-').map(Number);$('mbig').innerHTML=`${yy}<small>年</small>${mm}<small>月</small>`;
+  const nd=new Date(yy,mm,0).getDate(),sum={},sx={};rows.forEach(r=>{const d=+r.t.date.slice(8);(r.on?sum:sx)[d]=((r.on?sum:sx)[d]||0)+r.t.amt});
+  const mx=Math.max(1,...Array.from({length:nd},(_,i)=>(sum[i+1]||0)+(sx[i+1]||0)));
+  $('days').innerHTML=Array.from({length:nd},(_,i)=>{const d=i+1,w=new Date(yy,mm-1,d).getDay(),a=sum[d]||0,b=sx[d]||0;
+   return`<div class="${w%6===0?'we':''}" title="${mm}/${d} 計上${yen(a)}${b?' 除外'+yen(b):''}"><i class="${a?'':(b?'x':'z')}" style="height:${Math.max(2,(a||b)/mx*100)}%"></i><span>${d}</span></div>`}).join('')}
  const unk=[...new Set(S.trips.flatMap(t=>[t.from,t.to]).filter(c=>stn(c)[3]))];$('unk').textContent=unk.length?'未登録の略称：'+unk.join('、')+'（下に追加すると正式名で表示されます）':'取り込んだ駅はすべて登録済みです。';
  const ns=rows.filter(r=>sel.has(r.t.id)).length;$('delSel').disabled=!ns;$('delSel').textContent=ns?`選択した${ns}行を削除`:'選択した行を削除';$('selAll').checked=rows.length>0&&ns===rows.length;$('selAll').indeterminate=ns>0&&ns<rows.length;$('delOff').disabled=!(rows.length-on.length);$('undo').disabled=!undoBuf;$('selInfo').textContent=rows.length?'行をクリックしても選択できます':'';
- $('mlabel').textContent=m.replace('-','年')+'月 合計精算額';
+ $('mlabel').textContent='合計精算額';
 }
 $('tbl').addEventListener('change',e=>{const k=e.target.dataset.s;if(k!=null){const id=rows[k].t.id;e.target.checked?sel.add(id):sel.delete(id);render();return}const i=e.target.dataset.i;if(i!=null){rows[i].t.on=e.target.checked;save();render()}});
 $('tbl').addEventListener('input',e=>{const i=e.target.dataset.n;if(i!=null){rows[i].t.note=e.target.value;save()}});
