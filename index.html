@@ -123,6 +123,7 @@ pre,.scroll{overflow-x:auto}
 <div class="band">
   <div class="sec"><h2>明細</h2><div class="row" style="margin:0"><button id="dl">CSVをダウンロード</button><button class="s" id="copy">表をコピー（Excel貼付用）</button></div></div>
  <div class="row" style="margin:0 0 12px"><button class="s" id="delSel" disabled>選択した行を削除</button><button class="s" id="delOff">計上しない行をまとめて削除</button><button class="s" id="undo" disabled>元に戻す</button><span class="mut" id="selInfo"></span></div>
+ <p id="calwarn" class="mut" style="display:none;background:light-dark(#fff4e0,#2a2212);border-radius:10px;padding:10px 14px;margin:0 0 12px">この月はまだカレンダーと照合していません。照合するまでは全件を計上中として表示しています（「2 カレンダーと照合」から読み込んでください）。</p>
  <div class="tblwrap scroll"><table class="stack" id="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="すべて選択"></th><th>計上</th><th>日付</th><th>区間</th><th class="n">金額</th><th>用務（カレンダー）</th><th></th></tr></thead><tbody></tbody></table></div>
  <p class="mut" id="empty" style="padding:20px 0">まだ利用履歴がありません。上の1から取り込んでください。</p>
  <details style="margin-top:20px"><summary>取込できる形式</summary><p class="mut" style="margin-top:8px">・駅やWebで出力した利用明細PDF（「月 日 種別 利用駅 種別 利用駅 残額 差額」形式。ファイル名の期間から年を判定）<br>・モバイルSuica／ICOCAの利用履歴画面のコピー（「月/日 入 駅 出 駅 残額 差額」形式）<br>・日付・入場駅・出場駅・金額を含むCSV（列名は「日付」「入」「出」「金額/利用額/差額」などを自動判定）<br>・物販やチャージ行は自動で除外します。年がない日付は精算月から補います。</p></details>
@@ -144,6 +145,7 @@ const dbWrite=async()=>{if(!dbRef||!dbReady)return;const j=JSON.stringify(S);if(
  if(j.length>240000){$('store').textContent='保存容量の上限に近いため、古い月はバックアップに書き出して削除してください';}
  try{await dbRef.set({json:j,savedAt:new Date().toISOString()});dbLast=j;$('store').textContent='クラウドに保存済み（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）'}catch(e){$('store').textContent='クラウドへの保存に失敗しました（'+(e&&e.code||'エラー')+'）。バックアップをお勧めします'}};
 const save=()=>{try{localStorage.setItem('ryohi',JSON.stringify(S))}catch(e){}clearTimeout(dbTimer);dbTimer=setTimeout(dbWrite,800)};
+S.cal=S.cal||{};
 for(const k of['ex','teiki','who','dict']){if(S.opts[k]!=null)$(k).value=S.opts[k];$(k).addEventListener('input',()=>{S.opts[k]=$(k).value;save();render()})}
 
 // 月リスト
@@ -156,7 +158,7 @@ function fillMonths(){
  $('month').innerHTML=[...set].sort().reverse().map(m=>`<option value="${m}">${m.replace('-','年')}月</option>`).join('');
  $('month').value=set.has(keep)?keep:[...set][0];
 }
-$('month').addEventListener('change',()=>{S.opts.month=curMonth();save();render()});
+$('month').addEventListener('change',()=>{S.opts.month=curMonth();save();render();if(typeof autoCal==='function')autoCal()});
 
 // 日付解析
 let yh=null;
@@ -226,7 +228,7 @@ async function readFiles(files){
  }
  yh=null;const ms=[...months].sort();
  if(ms.length&&!S.trips.some(t=>t.date.startsWith(curMonth()))){$('month').value=ms[ms.length-1];S.opts.month=curMonth();save();render()}
- $('msg').textContent=`${files.length}ファイルから計${total}件追加`+(ms.length?`（${ms[0].replace('-','年')}月〜${ms[ms.length-1].replace('-','年')}月）`:'');
+ if(typeof autoCal==='function')autoCal();$('msg').textContent=`${files.length}ファイルから計${total}件追加`+(ms.length?`（${ms[0].replace('-','年')}月〜${ms[ms.length-1].replace('-','年')}月）`:'');
 }
 const dz=$('drop');
 dz.onclick=()=>$('csv').click();dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('csv').click()}};
@@ -245,7 +247,7 @@ $('ics').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=(awai
  for(const b of t.split('BEGIN:VEVENT').slice(1)){const g=k=>(b.match(new RegExp('^'+k+'[^:]*:(.*)$','m'))||[])[1];const ds=g('DTSTART');const sm=g('SUMMARY');if(!ds||!sm)continue;
   let d;if(/Z$/.test(ds)){const x=new Date(ds.replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/,'$1-$2-$3T$4:$5:$6Z'));d=x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())}else d=ds.slice(0,4)+'-'+ds.slice(4,6)+'-'+ds.slice(6,8);
   const loc=g('LOCATION');ev.push({date:d,title:sm.replace(/\\,/g,',')+(loc?'（'+loc.replace(/\\,/g,',')+'）':'')})}
- $('calmsg').textContent=`.ics から ${putEvents(ev)} 件の予定を取り込みました`;e.target.value=''};
+ ev.forEach(x=>S.cal[x.date.slice(0,7)]=1);$('calmsg').textContent=`.ics から ${putEvents(ev)} 件の予定を取り込みました`;e.target.value=''};
 
 function pickEvents(p,out){
  if(!p||typeof p!=='object')return;
@@ -256,14 +258,17 @@ function pickEvents(p,out){
  for(const v of Object.values(p))if(v&&typeof v==='object')pickEvents(v,out);
 }
 let mcp=null;
-(async()=>{try{mcp=await claude.use('mcp')}catch(e){}if(mcp){$('gcal').disabled=false}else{$('calmsg').textContent='この表示ではカレンダー連携が使えません。.ics をご利用ください。'}})();
-$('gcal').onclick=async()=>{
- const m=curMonth();const [y,mo]=m.split('-').map(Number);const end=new Date(y,mo,1);
+(async()=>{try{mcp=await claude.use('mcp')}catch(e){}if(mcp){$('gcal').disabled=false;autoCal()}else{$('calmsg').textContent='この表示ではカレンダー連携が使えません。.ics をご利用ください。'}})();
+let busy=false;
+async function loadCal(m,auto){if(!mcp||busy)return;busy=true;$('gcal').disabled=true;try{await loadCal0(m,auto)}finally{busy=false;$('gcal').disabled=false}}
+$('gcal').onclick=()=>loadCal(curMonth());
+function autoCal(){const m=curMonth();if(mcp&&!S.cal[m]&&S.trips.some(t=>t.date.startsWith(m)))loadCal(m,true)}
+async function loadCal0(m,auto){const [y,mo]=m.split('-').map(Number);const end=new Date(y,mo,1);
  $('calmsg').textContent=m+' の予定を読み込み中…';const out=[];let token;
  try{for(let i=0;i<8;i++){const inp={startTime:`${m}-01T00:00:00`,endTime:`${end.getFullYear()}-${pad(end.getMonth()+1)}-01T00:00:00`,pageSize:250,orderBy:'startTime'};if(token)inp.pageToken=token;
    const r=await mcp.callTool('Google Calendar','list_events',inp);let p=r&&r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}
    pickEvents(p,out);token=p&&(p.nextPageToken||p.next_page_token);if(!token)break}
-  $('calmsg').textContent=`${m}：${putEvents(out)} 件の予定を取り込みました`;
+  S.cal[m]=1;$('calmsg').textContent=`${m.replace('-','年')}月：${putEvents(out)} 件の予定を${auto?'自動で':''}読み込みました`;
  }catch(e){$('calmsg').textContent='読み込めませんでした（'+(e&&e.code||e&&e.message||'エラー')+'）。.ics をご利用ください。'}
 };
 
@@ -293,6 +298,7 @@ const sname=c=>{const x=stn(c);return x[0]}
 const list=s=>s.split(/[,、，]/).map(x=>x.trim()).filter(Boolean);
 function auto(t){
  const tk=list($('teiki').value);if(tk.length>=2&&tk.includes(t.from)&&tk.includes(t.to))return[false,'定期区間'];
+ if(!S.cal[t.date.slice(0,7)])return[true,'',1];
  const ev=S.events[t.date]||[];const ex=list($('ex').value);
  const ok=ev.filter(e=>!ex.some(k=>e.includes(k)));
  if(ok.length)return[true,ok.join(' / ')];
@@ -302,7 +308,8 @@ let rows=[];const sel=new Set();let undoBuf=null;
 function del(list,label){if(!list.length)return;undoBuf=list.map(t=>[S.trips.indexOf(t),t]);const d=new Set(list);S.trips=S.trips.filter(t=>!d.has(t));sel.clear();save();render();$('msg').textContent=`${label}：${list.length}件削除しました（「元に戻す」で復元できます）`}
 function render(){
  const m=curMonth();const tb=$('tbl').tBodies[0];
- rows=S.trips.filter(t=>t.date.startsWith(m)).map(t=>{const[a,why]=auto(t);return{t,on:t.on==null?a:t.on,why,purpose:t.note||(a?why:'')}});
+ rows=S.trips.filter(t=>t.date.startsWith(m)).map(t=>{const[a,why,pend]=auto(t);return{t,on:t.on==null?a:t.on,why:t.on===false&&!pend&&a?'手動で除外':(t.on===false&&pend?'手動で除外':why),pend,purpose:t.note||(a?why:'')}});
+ $('calwarn').style.display=rows.length&&!S.cal[m]?'':'none';
  $('empty').style.display=rows.length?'none':'';$('tbl').style.display=rows.length?'':'none';
  tb.innerHTML=rows.map((r,i)=>{const ev=S.events[r.t.date]||[];const d=new Date(r.t.date+'T00:00');
   return`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-s="${i}" ${sel.has(r.t.id)?'checked':''} aria-label="選択"></td><td><input type="checkbox" data-i="${i}" ${r.on?'checked':''} aria-label="計上"></td><td style="white-space:nowrap">${esc(r.t.date.slice(5).replace('-','/'))}（${'日月火水木金土'[d.getDay()]}）</td><td><span class="rt"><b title="${esc(r.t.from)}">${esc(sname(r.t.from))}</b><span class="ln"></span><b title="${esc(r.t.to)}">${esc(sname(r.t.to))}</b></span><div class="lnm">${esc(lineOf(r.t.from,r.t.to))}</div></td><td class="n">${yen(r.t.amt)}</td><td><input type="text" data-n="${i}" value="${esc(r.purpose)}" placeholder="用務を入力">${ev.map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${r.on?'':`<span class="tag">${esc(r.why)}</span>`}</td><td><button class="s" data-d="${i}" style="min-height:32px;padding:0 10px;font-size:13px">削除</button></td></tr>`}).join('');
@@ -336,7 +343,7 @@ $('dl').onclick=async()=>{const data=String.fromCharCode(65279)+table(','),fn=`�
 function mergeIn(o){if(!o||!Array.isArray(o.trips))return 0;const have=new Set(S.trips.map(t=>t.id));let n=0;
  for(const t of o.trips)if(t&&t.id&&!have.has(t.id)){S.trips.push(t);n++}
  for(const[d,l]of Object.entries(o.events||{})){S.events[d]=S.events[d]||[];for(const e of l)if(!S.events[d].includes(e))S.events[d].push(e)}
- S.opts={...(o.opts||{}),...S.opts};S.trips.sort((a,b)=>a.date.localeCompare(b.date));return n}
+ S.opts={...(o.opts||{}),...S.opts};S.cal={...(o.cal||{}),...(S.cal||{})};S.trips.sort((a,b)=>a.date.localeCompare(b.date));return n}
 $('bkSave').onclick=async()=>{const data=JSON.stringify(S),fn=`旅費精算_バックアップ_${new Date().toLocaleDateString('sv')}.json`;
  if(dl){try{await dl.save({filename:fn,data});$('msg').textContent='バックアップを保存しました'}catch(e){$('msg').textContent='保存がキャンセルされました'}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click();$('msg').textContent='バックアップを保存しました'};
