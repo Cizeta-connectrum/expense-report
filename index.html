@@ -109,6 +109,8 @@ pre,.scroll{overflow-x:auto}
   <label class="mut">精算対象月<select id="month"></select></label>
   <label class="mut" style="display:block;margin-top:10px">定期区間の駅（両端、カンマ区切り。該当区間は除外）<input id="teiki" type="text" placeholder="例）堺東,天王寺"></label>
   <label class="mut" style="display:block;margin-top:10px">申請者名<input id="who" type="text" placeholder="氏名"></label>
+  <div class="row"><button class="s" id="bkSave">バックアップを保存</button><label class="btn s" style="display:inline-flex;align-items:center;background:transparent;color:var(--ink);border:1.5px solid var(--line)">バックアップから復元<input id="bkLoad" type="file" accept=".json" hidden></label></div>
+  <p class="mut" id="store" style="margin-top:8px">このブラウザに保存しています</p>
   <div class="msg" id="msg"></div>
  </div>
 </div>
@@ -133,7 +135,11 @@ const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
 const pad=n=>String(n).padStart(2,'0');
 let S={trips:[],events:{},opts:{}};
 try{const v=JSON.parse(localStorage.getItem('ryohi')||'null');if(v)S=v}catch(e){}
-const save=()=>{try{localStorage.setItem('ryohi',JSON.stringify(S))}catch(e){}};
+let dbRef=null,dbReady=false,dbTimer=0,dbLast='';
+const dbWrite=async()=>{if(!dbRef||!dbReady)return;const j=JSON.stringify(S);if(j===dbLast)return;
+ if(j.length>240000){$('store').textContent='保存容量の上限に近いため、古い月はバックアップに書き出して削除してください';}
+ try{await dbRef.set({json:j,savedAt:new Date().toISOString()});dbLast=j;$('store').textContent='クラウドに保存済み（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）'}catch(e){$('store').textContent='クラウドへの保存に失敗しました（'+(e&&e.code||'エラー')+'）。バックアップをお勧めします'}};
+const save=()=>{try{localStorage.setItem('ryohi',JSON.stringify(S))}catch(e){}clearTimeout(dbTimer);dbTimer=setTimeout(dbWrite,800)};
 for(const k of['ex','teiki','who']){if(S.opts[k]!=null)$(k).value=S.opts[k];$(k).addEventListener('input',()=>{S.opts[k]=$(k).value;save();render()})}
 
 // 月リスト
@@ -300,6 +306,24 @@ let dl=null;(async()=>{try{dl=await claude.use('downloads')}catch(e){}})();
 $('dl').onclick=async()=>{const data=String.fromCharCode(65279)+table(','),fn=`旅費精算_${curMonth()}.csv`;
  if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=fn;a.click();return}try{await dl.save({filename:`旅費精算_${curMonth()}.csv`,data:String.fromCharCode(65279)+table(',')});$('msg').textContent='CSVを保存しました'}catch(e){$('msg').textContent='保存がキャンセルされました'}};
 
+function mergeIn(o){if(!o||!Array.isArray(o.trips))return 0;const have=new Set(S.trips.map(t=>t.id));let n=0;
+ for(const t of o.trips)if(t&&t.id&&!have.has(t.id)){S.trips.push(t);n++}
+ for(const[d,l]of Object.entries(o.events||{})){S.events[d]=S.events[d]||[];for(const e of l)if(!S.events[d].includes(e))S.events[d].push(e)}
+ S.opts={...(o.opts||{}),...S.opts};S.trips.sort((a,b)=>a.date.localeCompare(b.date));return n}
+$('bkSave').onclick=async()=>{const data=JSON.stringify(S),fn=`旅費精算_バックアップ_${new Date().toLocaleDateString('sv')}.json`;
+ if(dl){try{await dl.save({filename:fn,data});$('msg').textContent='バックアップを保存しました'}catch(e){$('msg').textContent='保存がキャンセルされました'}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click();$('msg').textContent='バックアップを保存しました'};
+$('bkLoad').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=mergeIn(JSON.parse(await f.text()));save();fillMonths();render();$('msg').textContent=`バックアップから${n}件を復元しました`}catch(err){$('msg').textContent='バックアップを読めませんでした'}e.target.value=''};
+(async()=>{let db=null,us=null;try{db=await claude.use('db');us=await claude.use('user')}catch(e){}
+ if(!db||!us)return;let id=null;try{id=await us.id()}catch(e){}if(!id)return;
+ dbRef=db.doc('data/users/'+id+'/state');$('store').textContent='クラウドの保存データを確認中…';
+ const tm=setTimeout(()=>{$('store').textContent='クラウドに接続できません。このブラウザに保存しています'},10000);
+ const un=dbRef.onSnapshot(sn=>{if(sn.metadata.fromCache)return;clearTimeout(tm);un();
+  let n=0;if(sn.exists){try{const o=JSON.parse(sn.data().json);dbLast=sn.data().json;n=mergeIn(o)}catch(e){}}
+  dbReady=true;fillMonths();render();save();
+  $('store').textContent=sn.exists?'クラウドの保存データを読み込みました'+(n?`（${n}件）`:''):'クラウドに保存します';
+ },err=>{clearTimeout(tm);$('store').textContent='クラウドに接続できません。このブラウザに保存しています'});
+})();
 fillMonths();render();
 }
 </script>
